@@ -274,6 +274,7 @@ body:has(.lesson-layout) .container{padding-top:14px;padding-bottom:12px}
 <main class="container" id="app" aria-live="polite"></main>
 <div class="toast" id="toast" role="status"></div>
 <script src="content.js"></script>
+<script src="video-config.js"></script>
 <script>
 'use strict';
 const KP={"heart":"<path d=\"M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-3 4.5 4.5 0 0 1 8 3c0 6-8 11-8 11z\"/>","sun": "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5\"/>", "moon": "<path d=\"M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z\"/>", "cap": "<path d=\"m2 9 10-5 10 5-10 5z\"/><path d=\"M6 11v5c3 3 9 3 12 0v-5M22 9v6\"/>", "book": "<path d=\"M12 6C9 4 5 4 3 5v14c2-1 6-1 9 1 3-2 7-2 9-1V5c-2-1-6-1-9 1v14\"/>", "bot": "<rect x=\"4\" y=\"8\" width=\"16\" height=\"12\" rx=\"4\"/><path d=\"M12 4v4M9 13v2M15 13v2\"/>", "plan": "<path d=\"M3 6h6l2 2h10v11H3z\"/>", "chart": "<path d=\"M5 20v-6M12 20V9M19 20V4\"/>", "pen": "<path d=\"M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3\"/>", "abc": "<path d=\"M3 17 7 7l4 10M4.5 14h5M14 7v10h4a2.5 2.5 0 0 0 0-5h-4 3a2.5 2.5 0 0 0 0-5z\"/>", "head": "<path d=\"M4 15v-3a8 8 0 0 1 16 0v3\"/><rect x=\"3\" y=\"14\" width=\"4\" height=\"6\" rx=\"1.5\"/><rect x=\"17\" y=\"14\" width=\"4\" height=\"6\" rx=\"1.5\"/>", "puzzle": "<path d=\"M4 8h5a2.5 2.5 0 1 1 5 0h4v5a2.5 2.5 0 1 1 0 5v2H4z\"/>", "num": "<path d=\"M10 3 8 21M17 3l-2 18M4 9h17M3 15h17\"/>", "sound": "<path d=\"M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 0 1 0 6M20 6a8 8 0 0 1 0 12\"/>", "talk": "<path d=\"M21 12a8 8 0 0 1-12 7l-5 1 1-4a8 8 0 1 1 16-4z\"/>", "timer": "<circle cx=\"12\" cy=\"13\" r=\"8\"/><path d=\"M12 9v4l3 2M9 2h6\"/>", "x": "<path d=\"M6 6l12 12M18 6 6 18\"/>", "check": "<path d=\"m4 12 5 5L20 6\"/>", "lock": "<rect x=\"4\" y=\"10\" width=\"16\" height=\"11\" rx=\"3\"/><path d=\"M8 10V7a4 4 0 0 1 8 0v3\"/>", "crown": "<path d=\"m3 7 5 4 4-7 4 7 5-4-2 12H5z\"/>", "bolt": "<path d=\"M13 2 4 14h7l-1 8 10-13h-7z\"/>"};
@@ -610,13 +611,16 @@ const prog=(li,i)=>({t:0,v:0,p:0,miss:false,...((current().prog||{})[li+':'+i])}
 const setProg=(li,i,x)=>updateUser({prog:{...current().prog,[li+':'+i]:{...prog(li,i),...x}}});
 const parts3=(li,i)=>{if(getCompleted(current(),li).includes(i)){const x=prog(li,i);return{learn:true,vocab:true,practice:!x.redo||x.p>=VOCAB[li].length}}const x=prog(li,i);return{learn:x.t>=READ_SEC,vocab:x.v>=VOCAB[li].length,practice:x.p>=VOCAB[li].length}};
 const clock=t=>`${t/60|0}:${String(t%60).padStart(2,'0')}`;
-function videoHTML(li,idx){const own=C.lessons.filter(x=>x.li===li)[idx-BN[li]],v=((C.ed||{})[li+':'+idx]||{}).video||(own&&own.video)||'';if(!v)return '';
+let VMAP={};
+function loadVideoMap(){const c=window.ZVIDEO||{};if(!c.url||!c.key)return;fetch(c.url.replace(/\/$/,'')+'/storage/v1/object/public/videos/videos.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():{}).then(m=>{const changed=JSON.stringify(m)!==JSON.stringify(VMAP);VMAP=m;if(changed&&routeName()==='lesson')lesson(current())}).catch(()=>{})}
+addEventListener('hashchange',loadVideoMap);setTimeout(loadVideoMap);
+function videoHTML(li,idx){const own=C.lessons.filter(x=>x.li===li)[idx-BN[li]],v=VMAP[li+':'+idx]||((C.ed||{})[li+':'+idx]||{}).video||(own&&own.video)||'';if(!v)return '';
 const box='display:block;width:100%;max-width:760px;margin:0 auto 18px;aspect-ratio:16/9;border:0;border-radius:12px;background:#000';
 if(v.startsWith('idb:'))return `<video data-idb="${esc(v)}" controls playsinline style="${box}"></video>`;
 if(!/^https?:\/\//.test(v))return '';
 const yt=v.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/);
 if(yt)return `<iframe src="https://www.youtube.com/embed/${yt[1]}" title="${L('Video lesson','Видео сабақ')}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="${box}"></iframe>`;
-if(/\.(mp4|webm|ogg)(\?|#|$)/i.test(v))return `<video src="${esc(v)}" controls playsinline style="${box}"></video>`;
+if(/\.(mp4|webm|ogg|mov|m4v)(\?|#|$)/i.test(v))return `<video src="${esc(v)}" controls playsinline style="${box}"></video>`;
 return `<p style="text-align:center"><a class="btn" href="${esc(v)}" target="_blank" rel="noopener">${L('Watch the video lesson','Видео сабақты көру')}</a></p>`}
 function loadVideo(){const el=document.querySelector('video[data-idb]');if(!el)return;const o=indexedDB.open('aea_media',1);o.onupgradeneeded=()=>o.result.createObjectStore('v');o.onsuccess=()=>{const r=o.result.transaction('v').objectStore('v').get(el.dataset.idb);r.onsuccess=()=>{if(r.result){URL.revokeObjectURL(loadVideo.u);el.src=loadVideo.u=URL.createObjectURL(r.result)}o.result.close()}}}
 function partBody(li,idx,title){const x=prog(li,idx),V=VOCAB[li],done=parts3(li,idx);
